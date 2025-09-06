@@ -1,0 +1,161 @@
+import { useState, useEffect } from "react"; // מייבא את useState ו-useEffect לניהול state והרצת קוד בטעינה
+import { Link } from "react-router";         // מייבא את Link בשביל ניווט בין עמודים
+
+// מגדיר טיפוס TypeScript שמתאר חידה כפי שהיא מגיעה מהשרת
+type Riddle = {
+  _id: string;    // מזהה ייחודי של החידה
+  name: string;   // שם הקטגוריה (למשל "Math")
+  question: string; // השאלה של החידה
+  answer: string;   // התשובה הנכונה
+};
+
+export default function Play() { // קומפוננטת React בשם Play
+  const [riddles, setRiddles] = useState<Riddle[]>([]); // state שמחזיק את כל החידות
+  const [message, setMessage] = useState<string>("");   // state להודעות שגיאה/סטטוס
+  const [newRiddle, setNewRiddle] = useState({          // state לטופס יצירת חידה חדשה
+    name: "",
+    question: "",
+    answer: "",
+  });
+  const [editRiddle, setEditRiddle] = useState<Riddle | null>(null); // state לעריכת חידה קיימת
+
+  // useEffect – מביא את כל החידות מהשרת ברגע שהעמוד נטען
+  useEffect(() => {
+    fetchRiddles();
+  }, []);
+
+  // פונקציה שמביאה את כל החידות מהשרת
+  const fetchRiddles = async () => {
+    try {
+      const response = await fetch("http://localhost:3005/riddles"); // בקשת GET
+      const data = await response.json(); // הפיכת התשובה ל-JSON
+      setRiddles(data);                   // שמירה ב-state
+    } catch (err) {
+      setMessage("שגיאת רשת");           // הודעת שגיאה
+    }
+  };
+
+  // יצירת חידה חדשה (Create)
+  const createRiddle = async () => {
+    try {
+      const response = await fetch("http://localhost:3005/riddles", {
+        method: "POST",                     // שליחת POST לשרת
+        headers: { "Content-Type": "application/json" }, // מציין שזו בקשה עם JSON
+        body: JSON.stringify(newRiddle),    // שולח את החידה החדשה כ-JSON
+      });
+      if (response.ok) {
+        setMessage("חידה נוספה בהצלחה!"); // הודעה ללקוח
+        setNewRiddle({ name: "", question: "", answer: "" }); // איפוס הטופס
+        fetchRiddles(); // רענון הרשימה מהשרת
+      }
+    } catch (err) {
+      setMessage("שגיאה ביצירת חידה");
+    }
+  };
+
+  // עדכון חידה קיימת (Update)
+  const updateRiddle = async () => {
+    if (!editRiddle) return; // אם אין חידה לערוך – לא לעשות כלום
+    try {
+      const response = await fetch(`http://localhost:3005/riddles/${editRiddle._id}`, {
+        method: "PUT",                       // שליחת PUT לשרת
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editRiddle),    // שולח את החידה המעודכנת
+      });
+      if (response.ok) {
+        setMessage("חידה עודכנה בהצלחה!");
+        setEditRiddle(null);                 // סיום מצב עריכה
+        fetchRiddles();                      // רענון הרשימה
+      }
+    } catch (err) {
+      setMessage("שגיאה בעדכון חידה");
+    }
+  };
+
+  // מחיקת חידה (Delete)
+  const deleteRiddle = async (id: string) => {
+    try {
+      const response = await fetch(`http://localhost:3005/riddles/${id}`, {
+        method: "DELETE", // שולח בקשת מחיקה
+      });
+      if (response.ok) {
+        setMessage("חידה נמחקה בהצלחה!");
+        fetchRiddles(); // רענון הרשימה
+      }
+    } catch (err) {
+      setMessage("שגיאה במחיקת חידה");
+    }
+  };
+
+  return (
+    <div>
+      {/* תפריט ניווט */}
+      <div>
+        <Link to="/">Home</Link> -- 
+        <Link to="/Login">Login</Link>
+      </div>
+
+      <h2>ניהול חידות</h2>
+
+      {/* טופס יצירת חידה חדשה */}
+      <h3>הוסף חידה חדשה</h3>
+      <input
+        type="text"
+        placeholder="קטגוריה"
+        value={newRiddle.name}
+        onChange={(e) => setNewRiddle({ ...newRiddle, name: e.target.value })}
+      />
+      <input
+        type="text"
+        placeholder="שאלה"
+        value={newRiddle.question}
+        onChange={(e) => setNewRiddle({ ...newRiddle, question: e.target.value })}
+      />
+      <input
+        type="text"
+        placeholder="תשובה"
+        value={newRiddle.answer}
+        onChange={(e) => setNewRiddle({ ...newRiddle, answer: e.target.value })}
+      />
+      <button onClick={createRiddle}>צור חידה</button>
+
+      {/* טופס עריכת חידה קיימת */}
+      {editRiddle && (
+        <div>
+          <h3>ערוך חידה</h3>
+          <input
+            type="text"
+            value={editRiddle.name}
+            onChange={(e) => setEditRiddle({ ...editRiddle, name: e.target.value })}
+          />
+          <input
+            type="text"
+            value={editRiddle.question}
+            onChange={(e) => setEditRiddle({ ...editRiddle, question: e.target.value })}
+          />
+          <input
+            type="text"
+            value={editRiddle.answer}
+            onChange={(e) => setEditRiddle({ ...editRiddle, answer: e.target.value })}
+          />
+          <button onClick={updateRiddle}>שמור שינויים</button>
+        </div>
+      )}
+
+      {/* הצגת רשימת החידות */}
+      <h3>כל החידות</h3>
+      <ul>
+        {riddles.map((r) => (
+          <li key={r._id}>
+            <strong>{r.name}</strong>: {r.question} = {r.answer}
+            <button onClick={() => setEditRiddle(r)}>ערוך</button>
+            <button onClick={() => deleteRiddle(r._id)}>מחק</button>
+          </li>
+        ))}
+      </ul>
+
+      {/* הודעת מערכת */}
+      <p>{message}</p>
+    </div>
+  );
+}
